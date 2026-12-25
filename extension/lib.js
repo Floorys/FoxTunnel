@@ -429,19 +429,42 @@
     const clean = String(text || "").trim().replace(/^\uFEFF/, "");
     if (!clean) throw new Error("Пустой текст подписки.");
     if (clean.length > 2 * 1024 * 1024) throw new Error("Подписка превышает допустимый размер (2 МБ).");
+    if (/^<(?:!doctype\s+html|html\b)/i.test(clean) ||
+        /^\s*(?:proxies|proxy-groups|proxy-providers|mixed-port|socks-port|allow-lan|external-controller)\s*:/m.test(clean)) {
+      throw new Error(nonSubscriptionMessage(clean));
+    }
     let decoded = clean;
     if (!clean.includes("://")) {
-      try { decoded = decode64(clean); } catch { throw new Error("Ожидаются ссылки, по одной на строку, или base64-подписка. YAML не поддержан."); }
+      try { decoded = decode64(clean); } catch { throw new Error(nonSubscriptionMessage(clean)); }
     }
     const entries = decoded.split(/\r?\n/)
       .map((line, index) => ({ line: line.trim(), num: index + 1 }))
       .filter(item => item.line && !item.line.startsWith("#"));
     if (!entries.length || entries.length > 500) throw new Error("Подписка должна содержать от 1 до 500 профилей.");
     // Atomic import: unsupported lines must not silently disappear.
-    return entries.map(item => {
+    const profiles = entries.map(item => {
       try { return parseLink(item.line); }
       catch (e) { throw new Error(`Строка ${item.num}: ${e.message}`); }
     });
+    const isLoopback = server => ["127.0.0.1", "localhost", "::1", "[::1]"].includes(String(server || "").toLowerCase());
+    const isPlaceholder = p => isLoopback(p.outbound.server) &&
+      (p.outbound.uuid === "00000000-0000-0000-0000-000000000000" || /⚠|не правильн|браузер/i.test(p.name));
+    if (profiles.length && profiles.every(isPlaceholder)) {
+      throw new Error("Провайдер вернул заглушку вместо подписки. Откройте ссылку в браузере и вставьте выданную ссылку Happ / v2RayTun / INCY.");
+    }
+    return profiles;
+  }
+
+  function nonSubscriptionMessage(text) {
+    const clean = String(text || "").replace(/^\uFEFF/, "").trim();
+    const sample = clean.replace(/\s+/g, " ").replace(/[.!?…]+$/, "").slice(0, 200);
+    if (/^\s*(?:proxies|proxy-groups|proxy-providers|mixed-port|socks-port|allow-lan|external-controller)\s*:/m.test(clean)) {
+      return "Подписка в формате Clash/YAML пока не поддерживается. Используйте ссылку Happ / v2RayTun / INCY или список URI/base64.";
+    }
+    if (/^<!doctype\s+html|^<html\b|<head[\s>]|<body[\s>]/i.test(sample)) {
+      return "Сервер вернул HTML-страницу вместо подписки. Откройте ссылку в браузере и вставьте выданную ссылку Happ / v2RayTun / INCY.";
+    }
+    return `Сервер вернул не подписку${sample ? `: «${sample}»` : ""}. Откройте ссылку в браузере и вставьте выданную ссылку Happ / v2RayTun / INCY или используйте список URI/base64.`;
   }
 
   function normalizeDomain(input) {

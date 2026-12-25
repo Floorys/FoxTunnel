@@ -208,7 +208,13 @@ async function fetchSubscriptionPayload(rawUrl) {
       if (err?.name === "AbortError") throw new Error("Таймаут загрузки подписки (20 секунд).");
       throw new Error(`Не удалось загрузить подписку (${safeSubHost(url)}): сетевая ошибка или запрещённый редирект.`);
     }
-    if (!response.ok) throw new Error(`Сервер подписки ответил HTTP ${response.status}`);
+    if (!response.ok) {
+      let detail = "";
+      if (/^text\/plain\b/i.test(response.headers.get("content-type") || "")) {
+        try { detail = (await response.text()).replace(/\s+/g, " ").trim().slice(0, 200); } catch {}
+      }
+      throw new Error(`Сервер подписки ответил HTTP ${response.status}${detail ? `: ${detail}` : ""}`);
+    }
     if (!response.body) throw new Error("Сервер подписки вернул пустой ответ.");
     const reader = response.body.getReader();
     let total = 0;

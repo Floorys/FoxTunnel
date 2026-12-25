@@ -304,4 +304,23 @@ test("formatBytes helper handles edge cases, small files, and quotas", () => {
   assert.equal(FoxTunnel.formatBytes(150 * 1024 ** 3), "150 ГБ");
 });
 
+test("parseSubscription: provider errors, HTML, YAML and warning stubs are explained", () => {
+  assert.throws(
+    () => FoxTunnel.parseSubscription("Эта ссылка устарела (использована или истекла)."),
+    /Сервер вернул не подписку.*устарела/
+  );
+  assert.throws(
+    () => FoxTunnel.parseSubscription("<!DOCTYPE html><html><body><a href=\"https://example.invalid/challenge\">Проверка</a></body></html>"),
+    /HTML-страницу/
+  );
+  assert.throws(
+    () => FoxTunnel.parseSubscription("mixed-port: 7890\nproxies:\n  - name: Node\n    type: vless\n    server: example.invalid\n"),
+    /Clash\/YAML/
+  );
+  const stub = [
+    "vless://00000000-0000-0000-0000-000000000000@127.0.0.1:443?type=tcp#⚠️ Не правильный метод добавления подписки",
+    "vless://00000000-0000-0000-0000-000000000000@127.0.0.1:443?type=tcp#⚠️ Перейди по выданной ссылке с браузера"
+  ].join("\n");
+  assert.throws(() => FoxTunnel.parseSubscription(stub), /заглушку/);
+});
 

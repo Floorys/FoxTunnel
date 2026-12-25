@@ -748,6 +748,16 @@ handle("fetchSubscription", async () => {
     toast(`Добавлено профилей: ${res.added} (из ${res.count}). Дубликаты пропущены.`);
   }
 });
+handle("openSubscriptionUrl", async () => {
+  const rawUrl = $("subscriptionUrl").value.trim();
+  if (!rawUrl) throw new Error("Вставьте ссылку подписки.");
+  let resolved;
+  try { resolved = FoxTunnelHapp.resolveLink(rawUrl); }
+  catch (e) { throw new Error(`Не удалось расшифровать ссылку: ${e.message}`); }
+  const url = FoxTunnel.validateSubscriptionUrl(resolved);
+  await browser.tabs.create({ url });
+  toast("Ссылка открыта в новой вкладке. После перехода вставьте выданную ссылку Happ / v2RayTun / INCY в поле подписки.");
+});
 handle("saveProfile", async () => {
   const name = $("profileName").value.trim();
   if (!name) throw new Error("Укажите название профиля.");
