@@ -186,7 +186,7 @@ function renderSubscriptions() {
   $("refreshAllSubs").disabled = !subs.length;
   $("subscriptionAutoUpdate").checked = Boolean(savedSettings.subscriptionAutoUpdate);
   if (!subs.length) {
-    list.append(empty("Сохранённых подписок пока нет. Загрузите URL ниже с галочкой «Сохранить подписку», чтобы обновлять серверы в один клик."));
+    list.append(empty("Сохранённых подписок пока нет. Вставьте ссылку подписки из Happ / v2RayTun / INCY или HTTPS-URL ниже с галочкой «Сохранить подписку», чтобы обновлять серверы в один клик."));
     return;
   }
   for (const s of subs) {
@@ -583,7 +583,28 @@ async function saveMerged(patch, message, options = {}) {
   }
 }
 async function importText(text) {
-  const profiles = FoxTunnel.parseSubscription(text);
+  const raw = String(text || "").trim();
+  const lines = raw.split(/\r?\n/);
+  const expanded = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!line) { expanded.push(""); continue; }
+    let resolved;
+    try { resolved = FoxTunnelHapp.resolveLink(line); }
+    catch (e) { throw new Error(`Строка ${i + 1}: не удалось расшифровать ссылку — ${e.message}`); }
+    expanded.push(...resolved.split(/\r?\n/));
+  }
+  const resolved = expanded.join("\n");
+  if (resolved !== raw && /^https?:\/\//i.test(resolved) && !/\s/.test(resolved)) {
+    FoxTunnel.resolveSubscriptionUrl(resolved, FoxTunnelHapp.resolveLink);
+    const res = await send("addSubscription", { url: raw, name: "", save: false });
+    savedSettings = structuredClone(res.state.settings);
+    status(res.state);
+    fillAll(false);
+    toast(`Добавлено профилей: ${res.added} (из ${res.count}). Дубликаты пропущены.`);
+    return;
+  }
+  const profiles = FoxTunnel.parseSubscription(resolved);
   let added = 0;
   const nextProfiles = structuredClone(savedSettings.profiles);
   const existing = new Set(nextProfiles.map(p => JSON.stringify(p.outbound)));
@@ -708,7 +729,7 @@ $("linksFile").addEventListener("change", async e => {
 });
 handle("fetchSubscription", async () => {
   const rawUrl = $("subscriptionUrl").value;
-  FoxTunnel.validateSubscriptionUrl(rawUrl);
+  FoxTunnel.resolveSubscriptionUrl(rawUrl, FoxTunnelHapp.resolveLink);
   if (!confirm("Загрузить подписку через текущий маршрут? Адрес и ваш IP будут доступны серверу подписки. Редиректы не разрешены.")) return;
   const saveSub = $("saveSubscription").checked;
   const res = await send("addSubscription", {

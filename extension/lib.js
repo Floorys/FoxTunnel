@@ -325,14 +325,14 @@
       try { u = new URL(text); } catch { throw new Error("Некорректный формат URI ссылки."); }
       const p = u.searchParams;
       const protocol = u.protocol.slice(0, -1).toLowerCase();
-      const type = protocol === "hy2" ? "hysteria2" : (protocol === "socks5" || protocol === "socks5h") ? "socks" : protocol;
-      if (!["vless", "hysteria2", "trojan", "tuic", "socks", "http", "https", "anytls"].includes(type)) {
+      const type = protocol === "hy2" ? "hysteria2" : protocol === "hy" ? "hysteria" : (protocol === "socks5" || protocol === "socks5h") ? "socks" : protocol;
+      if (!["vless", "hysteria", "hysteria2", "trojan", "tuic", "socks", "http", "https", "anytls"].includes(type)) {
         throw new Error(`Импорт ${protocol}:// не поддержан. Можно добавить JSON outbound.`);
       }
       if (p.has("mport") || p.has("ports")) throw new Error("Port hopping не поддерживается в URI-импорте: добавьте server_ports через JSON outbound.");
       if (p.has("pinSHA256")) throw new Error("Hysteria2 pinSHA256 не импортируется из ссылки; настройте TLS/сертификат через JSON outbound.");
 
-      const defaultPort = type === "http" ? 80 : type === "socks" ? 1080 : ["trojan", "hysteria2", "tuic", "anytls", "https"].includes(type) ? 443 : 0;
+      const defaultPort = type === "http" ? 80 : type === "socks" ? 1080 : ["trojan", "hysteria", "hysteria2", "tuic", "anytls", "https"].includes(type) ? 443 : 0;
       const serverHost = normalizeHost(decodePercent(u.hostname));
       outbound = {
         type: type === "https" ? "http" : type,
@@ -369,6 +369,25 @@
         ensureSupportedParams(p, new Set(["security", "sni", "peer", "serverName", "alpn", "allowInsecure", "insecure", "allow_insecure", "fp"]), "AnyTLS");
         outbound.password = pass ? `${user}:${pass}` : user;
         outbound.tls = tls(p, true, "AnyTLS");
+      } else if (type === "hysteria") {
+        ensureSupportedParams(p, new Set(["protocol", "auth", "auth_str", "security", "sni", "peer", "serverName", "alpn", "allowInsecure", "insecure", "allow_insecure", "fp", "obfs", "obfsParam", "upmbps", "downmbps", "up", "down"]), "Hysteria");
+        const proto = (p.get("protocol") || "udp").toLowerCase();
+        if (proto !== "udp") throw new Error(`Hysteria: protocol=${proto} не поддерживается sing-box (только udp).`);
+        const auth = p.get("auth") || p.get("auth_str") || (pass ? `${user}:${pass}` : user);
+        if (auth) outbound.auth_str = auth;
+        outbound.tls = tls(p, true, "Hysteria");
+        if (p.get("obfs")) {
+          if (p.get("obfs") !== "xplus" || !p.get("obfsParam")) throw new Error("Hysteria: поддерживается только obfs=xplus с obfsParam.");
+          outbound.obfs = p.get("obfsParam");
+        }
+        for (const [names, field] of [[["upmbps", "up"], "up_mbps"], [["downmbps", "down"], "down_mbps"]]) {
+          const name = names.find(n => p.has(n) && p.get(n) !== "");
+          if (name) {
+            const val = positiveInt(p.get(name), name);
+            if (val < 1) throw new Error(`${name} должен быть больше 0.`);
+            outbound[field] = val;
+          }
+        }
       } else if (type === "hysteria2") {
         ensureSupportedParams(p, new Set(["security", "sni", "peer", "serverName", "alpn", "allowInsecure", "insecure", "allow_insecure", "fp", "obfs", "obfs-password", "upmbps", "downmbps"]), "Hysteria2");
         outbound.password = pass ? `${user}:${pass}` : user;
@@ -676,6 +695,18 @@
     return u.href;
   }
 
+  function resolveSubscriptionUrl(rawUrl, resolveLink = value => value) {
+    const input = String(rawUrl || "").trim();
+    if (!input) throw new Error("Некорректный URL подписки.");
+    let resolved;
+    try { resolved = String(resolveLink(input) || "").trim(); }
+    catch (e) { throw new Error(`Не удалось расшифровать ссылку подписки: ${e.message}`); }
+    if (resolved !== input && !/^https:\/\//i.test(resolved)) {
+      throw new Error("Ссылка расшифрована, но не содержит HTTPS-адрес подписки.");
+    }
+    return validateSubscriptionUrl(resolved);
+  }
+
   function formatBytes(bytes) {
     if (!Number.isFinite(bytes) || bytes <= 0) return "";
     if (bytes < 1024) return `${bytes} Б`;
@@ -872,7 +903,7 @@
 
   root.FoxTunnel = {
     TYPES, defaults, DEFAULT_GEO_SOURCE, CORE_RULE_KINDS, decode64, parseLink, parseSubscription, validateOutbound,
-    validateSettings, validateProbeUrl, validateSubscriptionUrl, maskSubscriptionUrl, formatBytes,
+    validateSettings, validateProbeUrl, validateSubscriptionUrl, resolveSubscriptionUrl, maskSubscriptionUrl, formatBytes,
     parseSubscriptionHeaders, mergeSubscriptionProfiles,
     normalizeRule, normalizeDomain, normalizeCidr, normalizeGeoTag,
     validateGeoUrl, validateGeoPath, validateGeoSource, validateRuleSetEntry, validateGeoSettings,

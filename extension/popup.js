@@ -21,7 +21,7 @@ function render(next) {
   $("status").textContent = label;
   $("statusDot").className = `dot ${state.busy ? "busy" : state.running ? "online" : state.wanted ? "failed" : ""}`;
   $("detail").textContent = state.busy
-    ? "Ожидаем ответ локального ядра sing-box…"
+    ? "Ожидаем ответ локального ядра sing-box-lx…"
     : state.running
       ? `SOCKS5 · 127.0.0.1:${state.settings.port} (ядро запущено)`
       : state.wanted && state.settings.killSwitch

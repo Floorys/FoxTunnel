@@ -1,6 +1,6 @@
 # FoxTunnel
 
-**FoxTunnel** — расширение Firefox (WebExtension Manifest V2) с локальным помощником на Python (Native Messaging), которое запускает локальное ядро **sing-box** и направляет через него веб-трафик браузера.
+**FoxTunnel** — расширение Firefox (WebExtension Manifest V2) с локальным помощником на Python (Native Messaging), которое запускает локальное ядро **sing-box-lx** и направляет через него веб-трафик браузера.
 
 > **Важно:** FoxTunnel **не является системным VPN** и не создаёт TUN-интерфейс. Он управляет только трафиком Firefox, доступным через API WebExtensions (`proxy.onRequest` и `webRequest`), и не перехватывает трафик других программ, системных служб ОС, внутренних служб Firefox и уже установленных соединений.
 
@@ -23,7 +23,7 @@ Python Native Messaging Host (native/host.py, только stdlib)
   └── запуск sing-box.exe run -c <temp_config.json>
         │
         ▼
-Локальное ядро sing-box (1.14.4)
+Локальное ядро sing-box-lx (1.14.11-lx.61)
   ├── inbound: socks 127.0.0.1:<port>
   ├── DNS: local (bootstrap) и опционально DoH через detour -> proxy
   └── outbound: VLESS / VMess / Hysteria2 / Trojan / Shadowsocks / TUIC / AnyTLS / SOCKS / HTTP
@@ -31,7 +31,7 @@ Python Native Messaging Host (native/host.py, только stdlib)
 
 ### Почему ядро нельзя поместить прямо внутрь WebExtension
 
-Расширения Firefox выполняются в изолированной браузерной песочнице (JavaScript/WebAssembly без доступа к произвольным TCP/UDP-сокетам ОС, QUIC/TLS-транспортам вроде Hysteria2/TUIC и без запуска бинарных файлов). Поэтому WebExtension общается со стандартным механизмом Firefox **Native Messaging**, который запускает локальный скрипт-помощник `native/host.py`, а тот — официальный бинарный файл `sing-box.exe`.
+Расширения Firefox выполняются в изолированной браузерной песочнице (JavaScript/WebAssembly без доступа к произвольным TCP/UDP-сокетам ОС, QUIC/TLS-транспортам вроде Hysteria2/TUIC и без запуска бинарных файлов). Поэтому WebExtension общается со стандартным механизмом Firefox **Native Messaging**, который запускает локальный скрипт-помощник `native/host.py`, а тот — бинарный файл `sing-box.exe` из проекта **sing-box-lx**.
 
 ---
 
@@ -49,7 +49,7 @@ Python Native Messaging Host (native/host.py, только stdlib)
 - **Windows 10 / 11** (без прав администратора).
 - **Firefox 140+** (в `manifest.json` указано `strict_min_version: "140.0"` для совместимости с `data_collection_permissions`; для локальной отладки на более старой версии Firefox временно удалите `data_collection_permissions` и снизьте `strict_min_version`).
 - **Python 3.10+** (без сторонних pip-зависимостей).
-- **sing-box 1.14.4** в `native/bin/sing-box.exe` (при клонировании из Git скачивается и проверяется по SHA-256 через `native\install.cmd -DownloadCore` или `native/download_core.py`).
+- **sing-box-lx 1.14.11-lx.61** в `native/bin/sing-box.exe` и `native/bin/libcronet.dll` (при клонировании из Git скачиваются и проверяются по SHA-256 через `native\install.cmd -DownloadCore` или `native/download_core.py`; DLL нужна для `outbound` `naive`).
 
 ---
 
@@ -97,8 +97,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\native\install.ps1 -Downlo
 
 Откройте **Настройки** расширения:
 
-- **Импорт ссылок или подписки:** поддерживаются `vless://`, `vmess://` (base64 JSON), `hysteria2://` / `hy2://`, `trojan://`, `ss://` (SIP002 и legacy base64), `tuic://`, `anytls://`, `socks://` / `socks5://`, `http://` / `https://`, а также base64-подписки. Импорт подписки атомарен: при ошибке в любой строке импорт отменяется целиком с указанием номера строки.
-- **Обновляемые подписки:** при загрузке по HTTPS URL подписку можно сохранить (по умолчанию включено), после чего обновлять вручную кнопками **«Обновить»** / **«Обновить все»** (также есть кнопка в popup) или включить опциональное автообновление раз в 24 часа и при запуске. При обновлении заменяются только серверы этой подписки, а ручные профили не затрагиваются.
+- **Импорт ссылок или подписки:** поддерживаются `vless://`, `vmess://` (base64 JSON), `hysteria2://` / `hy2://`, `hysteria://` / `hy://` (Hysteria v1, только UDP), `trojan://`, `ss://` (SIP002 и legacy base64), `tuic://`, `anytls://`, `socks://` / `socks5://`, `http://` / `https://`, а также base64-подписки. Импорт подписки атомарен: при ошибке в любой строке импорт отменяется целиком с указанием номера строки.
+- **Ссылки Happ, v2RayTun и INCY:** поле **«Ссылка подписки»** и **«Импорт ссылок»** принимают `happ://crypt…` (crypt…crypt5) и `happ://add/…`, `v2raytun://crypt/…`, `v2raytun://import/…`, `v2raytun://add/…`, `incy://crypt1/…`, `incy://add/…`, `incy://import/…`, а также HTTP(S)-адреса с такими ссылками внутри. Вложенные обёртки снимаются, расшифровка выполняется локально ключами из [hpwnr](https://github.com/Omegaplexx/hpwnr) v1.0.3 (для `incy://crypt1/` — AES-256-GCM-ключом из Happwner), без запросов к сторонним сервисам. Если результат — HTTPS-адрес подписки, он загружается обычным образом; если список серверов — импортируется как профили.
+- **Обновляемые подписки:** при загрузке по HTTPS URL (в том числе после расшифровки ссылки Happ/v2RayTun/INCY) подписку можно сохранить (по умолчанию включено), после чего обновлять вручную кнопками **«Обновить»** / **«Обновить все»** (также есть кнопка в popup) или включить опциональное автообновление раз в 24 часа и при запуске. При обновлении заменяются только серверы этой подписки, а ручные профили не затрагиваются.
 - **Ручной редактор JSON:** принимает один объект `outbound` sing-box (не полный конфиг Xray). Кнопка **«Проверить ядром»** запускает `sing-box check` для проверки синтаксиса.
 
 Пример тестового JSON outbound (VLESS Reality, фиктивный адрес):
@@ -253,6 +254,4 @@ python scripts\verify.py
 
 Проект FoxTunnel распространяется под лицензией **GNU General Public License v3.0 (GPL-3.0)** — см. файл [LICENSE](LICENSE).
 
-Ядро [SagerNet/sing-box](https://github.com/SagerNet/sing-box) распространяется отдельно под собственной лицензией GPL-3.0 (файл `native/bin/LICENSE` скачивается вместе с бинарником). FoxTunnel является независимым клиентским расширением и не аффилирован с проектом `sing-box`.
-
-
+Ядро [Leadaxe/sing-box-lx](https://github.com/Leadaxe/sing-box-lx) — форк sing-box с клиентскими расширениями — распространяется отдельно под лицензией GPL-3.0 (файл `native/bin/LICENSE` скачивается вместе с бинарником). FoxTunnel является независимым клиентским расширением и не аффилирован с проектом `sing-box-lx`.

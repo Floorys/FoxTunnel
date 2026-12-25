@@ -1,7 +1,8 @@
-"""Download a pinned official Windows sing-box build and verify its SHA-256.
+"""Download a pinned Windows sing-box-lx build and verify its SHA-256.
 
-Hashes come from the GitHub release assets' digests. No auto-update and no
-download at extension startup. This helper is also runnable by itself.
+Hashes come from the GitHub release assets' digests and SHA256SUMS. No
+auto-update and no download at extension startup. This helper is also runnable
+by itself.
 """
 import hashlib
 import io
@@ -11,10 +12,11 @@ import platform
 import urllib.request
 import zipfile
 
-VERSION = "1.14.4"
+REPOSITORY = "Leadaxe/sing-box-lx"
+VERSION = "1.14.11-lx.61"
 HASHES = {
-    "amd64": "99185d75d314a07dbba4a130c8ad986cbeb629a07927975636b341ca61f991df",
-    "arm64": "8cd0a4d0cd8cd480be5731ac31f17038969a42d12add9feb6e031fd43d85bbae",
+    "amd64": "eff58b39882f308be12e67ea882657d3ba2e63f998cbefc645fd047c10bedb9d",
+    "arm64": "7d6c631288ad0def2ee6f6a30850a3956d7481261b9c86154f737dc1c7683542",
 }
 
 
@@ -22,8 +24,8 @@ def download():
     machine = os.environ.get("PROCESSOR_ARCHITEW6432") or platform.machine()
     arch = "arm64" if machine.lower() in {"arm64", "aarch64"} else "amd64"
     filename = f"sing-box-{VERSION}-windows-{arch}.zip"
-    url = f"https://github.com/SagerNet/sing-box/releases/download/v{VERSION}/{filename}"
-    print(f"Downloading official sing-box {VERSION} ({arch})...")
+    url = f"https://github.com/{REPOSITORY}/releases/download/v{VERSION}/{filename}"
+    print(f"Downloading sing-box-lx {VERSION} ({arch})...")
     req = urllib.request.Request(url, headers={"User-Agent": "FoxTunnel-Installer/0.1"})
     with urllib.request.urlopen(req, timeout=90) as response:
         data = response.read(100 * 1024 * 1024 + 1)
@@ -36,8 +38,9 @@ def download():
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         # Read only known files; never extract arbitrary paths from an archive.
         prefix = f"sing-box-{VERSION}-windows-{arch}/"
-        for name in ("sing-box.exe", "LICENSE"):
-            content = archive.read(prefix + name)
+        # libcronet.dll is required next to sing-box.exe by the naive outbound.
+        files = {name: archive.read(prefix + name) for name in ("sing-box.exe", "libcronet.dll", "LICENSE")}
+        for name, content in files.items():
             temp = target / (name + ".download")
             temp.write_bytes(content)
             temp.replace(target / name)

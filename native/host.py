@@ -717,14 +717,14 @@ class Host:
 
     def version(self):
         if not self.core.is_file():
-            raise FileNotFoundError("sing-box не найден. Выполните native/install.cmd или native/install.ps1 -DownloadCore, либо поместите ядро в native/bin.")
+            raise FileNotFoundError("sing-box-lx не найден. Выполните native/install.cmd или native/install.ps1 -DownloadCore, либо поместите ядро в native/bin.")
         if not self.version_cache:
             result = subprocess.run([str(self.core), "version"], capture_output=True, timeout=5, creationflags=CREATE_FLAGS)
             if result.returncode:
-                raise RuntimeError("Не удалось запустить sing-box version")
+                raise RuntimeError("Не удалось запустить sing-box-lx version")
             lines = result.stdout.decode("utf-8", "replace").splitlines()
             if not lines:
-                raise RuntimeError("sing-box version вернул пустой ответ")
+                raise RuntimeError("sing-box-lx version вернул пустой ответ")
             self.version_cache = lines[0]
         return self.version_cache
 

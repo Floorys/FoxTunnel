@@ -41,7 +41,7 @@
                 <button id="stopProbeAll" hidden>Остановить проверку</button>
               </div>
             </div>
-            <p class="muted">Импортируйте ссылку сервера или текст подписки. Кнопка «Проверить» запускает временный туннель sing-box и проверяет реальный HTTPS-отклик конфига (не просто TCP-пинг).</p>
+            <p class="muted">Импортируйте ссылку сервера, текст подписки или зашифрованную ссылку из Happ, v2RayTun или INCY. Кнопка «Проверить» запускает временный туннель sing-box-lx и проверяет реальный HTTPS-отклик конфига (не просто TCP-пинг).</p>
             <div id="profiles" class="list"></div>
           </div>
           <div class="panel">
@@ -56,21 +56,21 @@
           </div>
           <div class="panel">
             <h2>Импорт ссылок</h2>
-            <p class="fine">VLESS, VMess (base64 JSON), Hysteria2 / hy2, Trojan, Shadowsocks, TUIC, AnyTLS, SOCKS и HTTP. При ошибке импорт отменяется целиком.</p>
-            <label for="links">Ссылки или base64-подписка</label>
+            <p class="fine">VLESS, VMess (base64 JSON), Hysteria2 / hy2, Trojan, Shadowsocks, TUIC, AnyTLS, SOCKS и HTTP. Ссылки Happ / v2RayTun / INCY расшифровываются локально. При ошибке импорт отменяется целиком.</p>
+            <label for="links">Ссылки, base64-подписка или ссылка Happ / v2RayTun / INCY</label>
             <textarea id="links" class="mono" rows="5" placeholder="vless://…&#10;hy2://…" spellcheck="false"></textarea>
             <div class="actions">
               <button id="importLinks" class="primary">Добавить профили</button>
               <button id="importFile">Из текстового файла</button>
               <input id="linksFile" type="file" accept=".txt,.conf" hidden>
             </div>
-            <label for="subscriptionUrl">URL подписки (HTTPS)</label>
-            <input id="subscriptionUrl" type="url" placeholder="https://provider.example/subscription/…" autocomplete="off">
+            <label for="subscriptionUrl">Ссылка подписки (HTTPS, Happ, v2RayTun или INCY)</label>
+            <input id="subscriptionUrl" type="url" placeholder="https://provider.example/subscription/… или happ://…, v2raytun://…, incy://…" autocomplete="off">
             <label for="subscriptionName">Название подписки (необязательно)</label>
             <input id="subscriptionName" maxlength="160" placeholder="Определится автоматически, если не указано">
             <label class="check"><input type="checkbox" id="saveSubscription" checked>Сохранить подписку для дальнейших обновлений (старые серверы подписки будут заменяться новыми)</label>
             <div class="actions"><button id="fetchSubscription">Загрузить подписку</button></div>
-            <p class="fine">URL подписки обычно содержит секретный токен: сохранённые подписки хранятся локально в открытом виде и попадают в JSON-резервную копию. Загрузка идёт через текущий маршрут браузера без редиректов.</p>
+            <p class="fine">Ссылку из Happ, v2RayTun или INCY можно вставить как есть: расшифровка идёт локально, затем загружается обычный HTTPS-адрес. URL подписки обычно содержит секретный токен: сохранённые подписки хранятся локально в открытом виде и попадают в JSON-резервную копию. Загрузка идёт через текущий маршрут браузера без редиректов.</p>
           </div>
           <div class="panel">
             <h2 id="editorTitle">Профиль вручную</h2>
@@ -154,7 +154,7 @@
                 <button id="updateAllGeo" class="primary">Обновить все базы</button>
               </div>
             </div>
-            <p class="muted">Как в Happ и других клиентах: подключите собственные базы <code>geoip.dat</code> / <code>geosite.dat</code> (или готовые <code>.srs</code> / <code>.json</code>) по HTTPS-ссылке или локально с диска. При активации правил <code>geosite</code>, <code>geoip</code>, <code>cidr</code> или <code>ruleset</code> запросы маршрутизируются ядром <code>sing-box</code> в точном порядке сверху вниз.</p>
+            <p class="muted">Как в Happ и других клиентах: подключите собственные базы <code>geoip.dat</code> / <code>geosite.dat</code> (или готовые <code>.srs</code> / <code>.json</code>) по HTTPS-ссылке или локально с диска. При активации правил <code>geosite</code>, <code>geoip</code>, <code>cidr</code> или <code>ruleset</code> запросы маршрутизируются ядром <code>sing-box-lx</code> в точном порядке сверху вниз.</p>
 
             <div class="geo-grid">
               <div class="geo-card">
@@ -375,6 +375,8 @@
     </div>
   </div>
   <script src="lib.js"></script>
+  <script src="happ-keys.js"></script>
+  <script src="happ.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

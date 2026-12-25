@@ -60,10 +60,10 @@ if ($DownloadCore) {
 
 $Core = Join-Path $NativeDir 'bin\sing-box.exe'
 if (-not (Test-Path -LiteralPath $Core)) {
-    throw 'sing-box.exe missing. Re-run with -DownloadCore or copy official sing-box.exe to native\bin.'
+    throw 'sing-box.exe missing. Re-run with -DownloadCore or copy sing-box.exe and libcronet.dll from the sing-box-lx release to native\bin.'
 }
 & $Core version
-if ($LASTEXITCODE -ne 0) { throw 'sing-box failed to start.' }
+if ($LASTEXITCODE -ne 0) { throw 'sing-box-lx failed to start.' }
 
 if ($PythonPath.Contains('%') -or $NativeDir.Contains('%') -or $PythonPath.Contains('"') -or $NativeDir.Contains('"')) {
     throw 'Install and Python paths cannot contain percent signs or double quotes.'

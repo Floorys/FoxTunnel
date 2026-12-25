@@ -81,6 +81,31 @@ test("parseLink: Hysteria2 / hy2, Trojan, TUIC, AnyTLS", () => {
   assert.equal(anytls.outbound.tls.enabled, true);
 });
 
+test("parseLink: Hysteria v1 / hysteria:// and hy://", () => {
+  const hy = FoxTunnel.parseLink(
+    "hysteria://hy1.example.invalid:8443?protocol=udp&auth=secret&peer=hy1.example.invalid&insecure=1&upmbps=50&downmbps=100&alpn=h3&obfs=xplus&obfsParam=obfspw#Hy1%20Node"
+  );
+  assert.equal(hy.name, "Hy1 Node");
+  assert.equal(hy.outbound.type, "hysteria");
+  assert.equal(hy.outbound.server, "hy1.example.invalid");
+  assert.equal(hy.outbound.server_port, 8443);
+  assert.equal(hy.outbound.auth_str, "secret");
+  assert.equal(hy.outbound.up_mbps, 50);
+  assert.equal(hy.outbound.down_mbps, 100);
+  assert.equal(hy.outbound.obfs, "obfspw");
+  assert.equal(hy.outbound.tls.server_name, "hy1.example.invalid");
+  assert.equal(hy.outbound.tls.insecure, true);
+  assert.deepEqual(hy.outbound.tls.alpn, ["h3"]);
+
+  const short = FoxTunnel.parseLink("hy://hy1.example.invalid?auth=x&up=10&down=20");
+  assert.equal(short.outbound.type, "hysteria");
+  assert.equal(short.outbound.server_port, 443);
+  assert.equal(short.outbound.down_mbps, 20);
+
+  assert.throws(() => FoxTunnel.parseLink("hysteria://a.invalid:443?protocol=faketcp&auth=x"));
+  assert.throws(() => FoxTunnel.parseLink("hysteria://a.invalid:443?auth=x&obfs=other&obfsParam=y"));
+});
+
 test("parseLink: Shadowsocks SIP002, legacy with slashes, HTTP :80 and SOCKS", () => {
   const sip = FoxTunnel.parseLink(
     "ss://" + Buffer.from("aes-128-gcm:pass+1/2=", "utf8").toString("base64url") + "@ss.example.invalid:8388/?uot=1#SS"

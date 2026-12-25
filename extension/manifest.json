@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "FoxTunnel",
-  "version": "0.4.0",
-  "description": "Клиент sing-box для Firefox: VLESS, VMess, Hysteria2 и маршрутизация по доменам, CIDR, GeoIP и Geosite.",
+  "version": "0.4.5",
+  "description": "Клиент sing-box-lx для Firefox: VLESS, VMess, Hysteria2 и маршрутизация по доменам, CIDR, GeoIP и Geosite.",
   "browser_specific_settings": {
     "gecko": {
       "id": "foxtunnel@local",
@@ -11,7 +11,7 @@
     }
   },
   "permissions": ["storage", "proxy", "nativeMessaging", "privacy", "webRequest", "webRequestBlocking", "<all_urls>"],
-  "background": { "scripts": ["lib.js", "background.js"], "persistent": true },
+  "background": { "scripts": ["lib.js", "happ-keys.js", "happ.js", "background.js"], "persistent": true },
   "browser_action": { "default_title": "FoxTunnel", "default_popup": "popup.html", "default_icon": "icons/tunnel.svg" },
   "options_ui": { "page": "options.html", "open_in_tab": true },
   "icons": { "48": "icons/tunnel.svg", "96": "icons/tunnel.svg" },

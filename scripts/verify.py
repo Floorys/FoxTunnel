@@ -38,6 +38,8 @@ def verify_xpi() -> None:
         "manifest.json",
         "background.js",
         "lib.js",
+        "happ-keys.js",
+        "happ.js",
         "popup.html",
         "popup.js",
         "options.html",
@@ -64,9 +66,9 @@ def main() -> None:
 
     if CORE.is_file():
         for cfg in sorted((ROOT / "tests" / "configs").glob("*.json")):
-            run_step(f"sing-box check ({cfg.name})", [str(CORE), "check", "-c", str(cfg)])
+            run_step(f"sing-box-lx check ({cfg.name})", [str(CORE), "check", "-c", str(cfg)])
     else:
-        print(f"\nWARN: {CORE} not found, skipping sing-box check.")
+        print(f"\nWARN: {CORE} not found, skipping sing-box-lx check.")
 
     run_step("Build XPI", [sys.executable, "scripts/build.py"])
     verify_xpi()
@@ -74,12 +76,12 @@ def main() -> None:
     node = shutil.which("node")
     if node:
         run_step("JavaScript tests (lib.js)", [node, "tests/test_lib.js"])
+        run_step("JavaScript tests (happ.js)", [node, "tests/test_happ.js"])
     else:
-        print("\nSKIP: Node.js not found in PATH; skipping tests/test_lib.js.")
+        print("\nSKIP: Node.js not found in PATH; skipping JavaScript tests.")
 
     print("\nALL CHECKS PASSED.")
 
 
 if __name__ == "__main__":
     main()
-

@@ -1,4 +1,4 @@
-/* global browser, FoxTunnel */
+/* global browser, FoxTunnel, FoxTunnelHapp */
 "use strict";
 let settings = FoxTunnel.defaults();
 let wanted = false, running = false, busy = false, nativePort = null;
@@ -191,7 +191,7 @@ function safeSubHost(rawUrl) {
   try { return new URL(rawUrl).hostname; } catch { return "подписка"; }
 }
 async function fetchSubscriptionPayload(rawUrl) {
-  const url = FoxTunnel.validateSubscriptionUrl(rawUrl);
+  const url = FoxTunnel.resolveSubscriptionUrl(rawUrl, FoxTunnelHapp.resolveLink);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 20000);
   try {
