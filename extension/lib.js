@@ -200,7 +200,8 @@
     if (required && rawSecurity && rawSecurity.toLowerCase() === "none") {
       throw new Error(`${protocolLabel} требует TLS; параметр security=none недопустим.`);
     }
-    if (!required && security === "none") return undefined;
+    const ech = params.get("ech");
+    if (!required && security === "none" && !ech) return undefined;
     if (!["none", "tls", "reality"].includes(security)) throw new Error(`Неизвестный TLS режим: ${security}`);
     const result = { enabled: true };
     const sni = params.get("sni") || params.get("peer") || params.get("serverName");
@@ -213,6 +214,10 @@
     const disableSniVal = params.get("disable_sni");
     if (["1", "true"].includes(String(disableSniVal || "").toLowerCase())) result.disable_sni = true;
     if (params.get("fp")) result.utls = { enabled: true, fingerprint: params.get("fp") };
+    if (ech) {
+      if (security === "reality") throw new Error(`${protocolLabel}: ECH несовместим с Reality.`);
+      result.ech = echTlsOptions(ech);
+    }
     if (security === "reality") {
       if (!params.get("pbk")) throw new Error("В Reality-ссылке отсутствует pbk (public key).");
       if (params.has("pqv") || params.has("mldsa65Verify")) throw new Error("Xray Reality pqv/mldsa65Verify не поддерживается sing-box.");
@@ -220,6 +225,24 @@
       result.utls ||= { enabled: true, fingerprint: "chrome" };
     }
     return result;
+  }
+
+  function echTlsOptions(value) {
+    let raw = String(value || "").trim();
+    if (!raw) return undefined;
+    // URLSearchParams turns a raw '+' in a query value into a space.
+    raw = raw.replace(/ /g, "+").replace(/-/g, "+").replace(/_/g, "/").replace(/\s/g, "").replace(/=+$/, "");
+    if (!/^[A-Za-z0-9+/]+$/.test(raw) || raw.length % 4 === 1) {
+      throw new Error("TLS: параметр ech должен быть корректным base64 (ECHConfigList).");
+    }
+    const encoded = raw + "=".repeat((4 - raw.length % 4) % 4);
+    let bytes;
+    try { bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0)); }
+    catch { throw new Error("TLS: параметр ech должен быть корректным base64 (ECHConfigList)."); }
+    if (bytes.length < 3 || ((bytes[0] << 8) | bytes[1]) !== bytes.length - 2) {
+      throw new Error("TLS: параметр ech содержит некорректный ECHConfigList.");
+    }
+    return { enabled: true, config: ["-----BEGIN ECH CONFIGS-----", encoded, "-----END ECH CONFIGS-----"] };
   }
 
   function parseShadowsocks(text) {
@@ -295,6 +318,7 @@
       sni: v.sni || v.host || "",
       alpn: Array.isArray(v.alpn) ? v.alpn.join(",") : (v.alpn || ""),
       fp: v.fp || "",
+      ech: v.ech || "",
       allowInsecure: allowInsecure === true || allowInsecure === 1 || allowInsecure === "1" || allowInsecure === "true" ? "1" : ""
     });
     const outbound = {
@@ -342,7 +366,7 @@
       const user = decodePercent(u.username), pass = decodePercent(u.password);
 
       if (type === "vless") {
-        ensureSupportedParams(p, new Set(["type", "net", "security", "encryption", "flow", "sni", "peer", "serverName", "alpn", "allowInsecure", "insecure", "allow_insecure", "fp", "pbk", "sid", "spx", "path", "host", "ed", "eh", "serviceName", "mode", "headerType", "packetEncoding"]), "VLESS");
+        ensureSupportedParams(p, new Set(["type", "net", "security", "encryption", "flow", "sni", "peer", "serverName", "alpn", "allowInsecure", "insecure", "allow_insecure", "fp", "ech", "pbk", "sid", "spx", "path", "host", "ed", "eh", "serviceName", "mode", "headerType", "packetEncoding"]), "VLESS");
         if (p.get("encryption") && p.get("encryption") !== "none") throw new Error("VLESS encryption из Xray не поддерживается sing-box.");
         const flow = p.get("flow") || "";
         if (flow && flow !== "xtls-rprx-vision") {
@@ -360,17 +384,17 @@
         const tl = tls(p, false, "VLESS");
         if (tl) outbound.tls = tl;
       } else if (type === "trojan") {
-        ensureSupportedParams(p, new Set(["type", "net", "security", "sni", "peer", "serverName", "alpn", "allowInsecure", "insecure", "allow_insecure", "fp", "pbk", "sid", "spx", "path", "host", "ed", "eh", "serviceName", "mode", "headerType"]), "Trojan");
+        ensureSupportedParams(p, new Set(["type", "net", "security", "sni", "peer", "serverName", "alpn", "allowInsecure", "insecure", "allow_insecure", "fp", "ech", "pbk", "sid", "spx", "path", "host", "ed", "eh", "serviceName", "mode", "headerType"]), "Trojan");
         outbound.password = pass ? `${user}:${pass}` : user;
         outbound.tls = tls(p, true, "Trojan");
         const tr = transport(p);
         if (tr) outbound.transport = tr;
       } else if (type === "anytls") {
-        ensureSupportedParams(p, new Set(["security", "sni", "peer", "serverName", "alpn", "allowInsecure", "insecure", "allow_insecure", "fp"]), "AnyTLS");
+        ensureSupportedParams(p, new Set(["security", "sni", "peer", "serverName", "alpn", "allowInsecure", "insecure", "allow_insecure", "fp", "ech"]), "AnyTLS");
         outbound.password = pass ? `${user}:${pass}` : user;
         outbound.tls = tls(p, true, "AnyTLS");
       } else if (type === "hysteria") {
-        ensureSupportedParams(p, new Set(["protocol", "auth", "auth_str", "security", "sni", "peer", "serverName", "alpn", "allowInsecure", "insecure", "allow_insecure", "fp", "obfs", "obfsParam", "upmbps", "downmbps", "up", "down"]), "Hysteria");
+        ensureSupportedParams(p, new Set(["protocol", "auth", "auth_str", "security", "sni", "peer", "serverName", "alpn", "allowInsecure", "insecure", "allow_insecure", "fp", "ech", "obfs", "obfsParam", "upmbps", "downmbps", "up", "down"]), "Hysteria");
         const proto = (p.get("protocol") || "udp").toLowerCase();
         if (proto !== "udp") throw new Error(`Hysteria: protocol=${proto} не поддерживается sing-box (только udp).`);
         const auth = p.get("auth") || p.get("auth_str") || (pass ? `${user}:${pass}` : user);
@@ -389,7 +413,7 @@
           }
         }
       } else if (type === "hysteria2") {
-        ensureSupportedParams(p, new Set(["security", "sni", "peer", "serverName", "alpn", "allowInsecure", "insecure", "allow_insecure", "fp", "obfs", "obfs-password", "upmbps", "downmbps"]), "Hysteria2");
+        ensureSupportedParams(p, new Set(["security", "sni", "peer", "serverName", "alpn", "allowInsecure", "insecure", "allow_insecure", "fp", "ech", "obfs", "obfs-password", "upmbps", "downmbps"]), "Hysteria2");
         outbound.password = pass ? `${user}:${pass}` : user;
         outbound.tls = tls(p, true, "Hysteria2");
         if (p.get("obfs")) {
@@ -404,7 +428,7 @@
           }
         }
       } else if (type === "tuic") {
-        ensureSupportedParams(p, new Set(["security", "sni", "peer", "serverName", "alpn", "allowInsecure", "insecure", "allow_insecure", "fp", "congestion_control", "udp_relay_mode", "disable_sni", "zero_rtt_handshake"]), "TUIC");
+        ensureSupportedParams(p, new Set(["security", "sni", "peer", "serverName", "alpn", "allowInsecure", "insecure", "allow_insecure", "fp", "ech", "congestion_control", "udp_relay_mode", "disable_sni", "zero_rtt_handshake"]), "TUIC");
         outbound.uuid = user;
         outbound.password = pass;
         outbound.tls = tls(p, true, "TUIC");
@@ -412,7 +436,7 @@
         if (p.get("udp_relay_mode")) outbound.udp_relay_mode = p.get("udp_relay_mode");
         if (["1", "true"].includes(String(p.get("zero_rtt_handshake") || "").toLowerCase())) outbound.zero_rtt_handshake = true;
       } else {
-        ensureSupportedParams(p, type === "https" ? new Set(["security", "sni", "peer", "serverName", "alpn", "allowInsecure", "insecure", "allow_insecure", "fp"]) : new Set(), type.toUpperCase());
+        ensureSupportedParams(p, type === "https" ? new Set(["security", "sni", "peer", "serverName", "alpn", "allowInsecure", "insecure", "allow_insecure", "fp", "ech"]) : new Set(), type.toUpperCase());
         if (user) outbound.username = user;
         if (pass) outbound.password = pass;
         if (type === "https") outbound.tls = tls(p, true, "HTTPS");

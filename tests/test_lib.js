@@ -324,3 +324,23 @@ test("parseSubscription: provider errors, HTML, YAML and warning stubs are expla
   assert.throws(() => FoxTunnel.parseSubscription(stub), /заглушку/);
 });
 
+test("parseLink: ech converts a base64 ECHConfigList into a TLS ECH PEM block", () => {
+  const ech = "AEb+DQBCAAAgACCCOU43vneQjxtIPUHfWVqtqTGdG9cgjABabvA+JAWrUwAMAAEAAQABAAIAAQADAAtleGFtcGxlLmNvbQAA";
+  const expected = ["-----BEGIN ECH CONFIGS-----", ech, "-----END ECH CONFIGS-----"];
+  const hy2 = FoxTunnel.parseLink(`hysteria2://secret@example.invalid:443?sni=example.invalid&ech=${encodeURIComponent(ech)}#ECH`);
+  assert.equal(hy2.outbound.tls.ech.enabled, true);
+  assert.deepEqual(hy2.outbound.tls.ech.config, expected);
+  // A raw '+' in a query value is decoded to a space by URLSearchParams; restore it.
+  const rawPlus = FoxTunnel.parseLink(`hysteria2://secret@example.invalid:443?sni=example.invalid&ech=${ech}#ECH`);
+  assert.deepEqual(rawPlus.outbound.tls.ech.config, expected);
+
+  const vless = FoxTunnel.parseLink(`vless://00000000-0000-4000-8000-000000000001@example.invalid:443?security=tls&sni=example.invalid&ech=${encodeURIComponent(ech)}#ECH`);
+  assert.equal(vless.outbound.tls.ech.enabled, true);
+  const vmessJson = { v: "2", ps: "ECH", add: "example.invalid", port: "443", id: "00000000-0000-4000-8000-000000000001", aid: "0", net: "tcp", tls: "tls", sni: "example.invalid", ech };
+  const vmess = FoxTunnel.parseLink("vmess://" + Buffer.from(JSON.stringify(vmessJson)).toString("base64"));
+  assert.deepEqual(vmess.outbound.tls.ech.config, expected);
+
+  assert.throws(() => FoxTunnel.parseLink("hysteria2://secret@example.invalid:443?ech=***"), /ECHConfigList/);
+  assert.throws(() => FoxTunnel.parseLink("hysteria2://secret@example.invalid:443?ech=AQID"), /ECHConfigList/);
+  assert.throws(() => FoxTunnel.parseLink(`vless://00000000-0000-4000-8000-000000000001@example.invalid:443?security=reality&ech=${encodeURIComponent(ech)}#ECH`), /Reality/);
+});
